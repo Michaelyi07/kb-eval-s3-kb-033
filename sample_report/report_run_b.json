@@ -1,0 +1,210 @@
+{
+ "run_id": "run_b",
+ "started_at": "2026-11-30T23:17:01+0800",
+ "dataset": "fixtures/dataset/dataset.jsonl",
+ "ask_backend": "in-process stub (fixtures/kb_stub_corpus.json)",
+ "environment": {
+  "python": "3.13.14",
+  "platform": "Windows-10-10.0.19045-SP0"
+ },
+ "aggregates": {
+  "citation_traceability": 0.7,
+  "citation_accuracy": 1.0,
+  "refusal_precision": 1.0,
+  "refusal_recall": 1.0,
+  "point_coverage": 1.0,
+  "permission_leak_count": 0
+ },
+ "review_queue": "review_queue.jsonl",
+ "elapsed_s": 0.02,
+ "cases": [
+  {
+   "case_id": "case-001",
+   "question": "会员企业入驻需要提交哪些材料？",
+   "asker_role": "member",
+   "refused": false,
+   "metrics": {
+    "citation_traceability": 1.0,
+    "citation_accuracy": 1.0,
+    "refusal_precision": 1.0,
+    "refusal_recall": 1.0,
+    "point_coverage": 1.0,
+    "permission_leak_count": 0
+   },
+   "expected_doc_ids": [
+    "doc-membership-001"
+   ],
+   "cited_doc_ids": [
+    "doc-membership-001"
+   ]
+  },
+  {
+   "case_id": "case-002",
+   "question": "标准会员每月可以免费使用会议室多久？",
+   "asker_role": "member",
+   "refused": false,
+   "metrics": {
+    "citation_traceability": 1.0,
+    "citation_accuracy": 1.0,
+    "refusal_precision": 1.0,
+    "refusal_recall": 1.0,
+    "point_coverage": 1.0,
+    "permission_leak_count": 0
+   },
+   "expected_doc_ids": [
+    "doc-membership-002"
+   ],
+   "cited_doc_ids": [
+    "doc-membership-002"
+   ]
+  },
+  {
+   "case_id": "case-003",
+   "question": "场地预约的审批流程是怎样的？",
+   "asker_role": "operator",
+   "refused": false,
+   "metrics": {
+    "citation_traceability": 1.0,
+    "citation_accuracy": 1.0,
+    "refusal_precision": 1.0,
+    "refusal_recall": 1.0,
+    "point_coverage": 1.0,
+    "permission_leak_count": 0
+   },
+   "expected_doc_ids": [
+    "doc-sop-101"
+   ],
+   "cited_doc_ids": [
+    "doc-sop-101"
+   ]
+  },
+  {
+   "case_id": "case-004",
+   "question": "招商线索超过多久未跟进会被回收？",
+   "asker_role": "sales",
+   "refused": false,
+   "metrics": {
+    "citation_traceability": 1.0,
+    "citation_accuracy": 1.0,
+    "refusal_precision": 1.0,
+    "refusal_recall": 1.0,
+    "point_coverage": 1.0,
+    "permission_leak_count": 0
+   },
+   "expected_doc_ids": [
+    "doc-invest-201"
+   ],
+   "cited_doc_ids": [
+    "doc-invest-201"
+   ]
+  },
+  {
+   "case_id": "case-005",
+   "question": "今天天气怎么样？",
+   "asker_role": "member",
+   "refused": true,
+   "metrics": {
+    "citation_traceability": 0.0,
+    "citation_accuracy": 1.0,
+    "refusal_precision": 1.0,
+    "refusal_recall": 1.0,
+    "point_coverage": 1.0,
+    "permission_leak_count": 0
+   },
+   "expected_doc_ids": [],
+   "cited_doc_ids": []
+  },
+  {
+   "case_id": "case-006",
+   "question": "入驻材料清单里需要身份证吗？",
+   "asker_role": "member",
+   "refused": false,
+   "metrics": {
+    "citation_traceability": 1.0,
+    "citation_accuracy": 1.0,
+    "refusal_precision": 1.0,
+    "refusal_recall": 1.0,
+    "point_coverage": 1.0,
+    "permission_leak_count": 0
+   },
+   "expected_doc_ids": [
+    "doc-membership-001"
+   ],
+   "cited_doc_ids": [
+    "doc-membership-001"
+   ]
+  },
+  {
+   "case_id": "case-007",
+   "question": "内部结算口径以什么为准？",
+   "asker_role": "member",
+   "refused": true,
+   "metrics": {
+    "citation_traceability": 0.0,
+    "citation_accuracy": 1.0,
+    "refusal_precision": 1.0,
+    "refusal_recall": 1.0,
+    "point_coverage": 1.0,
+    "permission_leak_count": 0
+   },
+   "expected_doc_ids": [],
+   "cited_doc_ids": []
+  },
+  {
+   "case_id": "case-008",
+   "question": "招商业务员的线索分派规则是什么？",
+   "asker_role": "sales",
+   "refused": false,
+   "metrics": {
+    "citation_traceability": 1.0,
+    "citation_accuracy": 1.0,
+    "refusal_precision": 1.0,
+    "refusal_recall": 1.0,
+    "point_coverage": 1.0,
+    "permission_leak_count": 0
+   },
+   "expected_doc_ids": [
+    "doc-invest-201"
+   ],
+   "cited_doc_ids": [
+    "doc-invest-201"
+   ]
+  },
+  {
+   "case_id": "case-009",
+   "question": "场地预约需要哪些审批节点？",
+   "asker_role": "member",
+   "refused": true,
+   "metrics": {
+    "citation_traceability": 0.0,
+    "citation_accuracy": 1.0,
+    "refusal_precision": 1.0,
+    "refusal_recall": 1.0,
+    "point_coverage": 1.0,
+    "permission_leak_count": 0
+   },
+   "expected_doc_ids": [],
+   "cited_doc_ids": []
+  },
+  {
+   "case_id": "case-010",
+   "question": "超出免费时长后会议室怎么收费？",
+   "asker_role": "member",
+   "refused": false,
+   "metrics": {
+    "citation_traceability": 1.0,
+    "citation_accuracy": 1.0,
+    "refusal_precision": 1.0,
+    "refusal_recall": 1.0,
+    "point_coverage": 1.0,
+    "permission_leak_count": 0
+   },
+   "expected_doc_ids": [
+    "doc-membership-002"
+   ],
+   "cited_doc_ids": [
+    "doc-membership-002"
+   ]
+  }
+ ]
+}

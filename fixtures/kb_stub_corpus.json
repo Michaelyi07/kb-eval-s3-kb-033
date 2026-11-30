@@ -1,0 +1,50 @@
+{
+  "max_evidence": 3,
+  "documents": [
+    {
+      "doc_id": "doc-membership-001",
+      "title": "《会员企业入驻须知》（v2.1）",
+      "version": "v2.1",
+      "heading_path": "入驻流程 > 材料清单",
+      "keywords": ["入驻", "材料", "会员企业", "申请"],
+      "visible_to": ["member", "sales", "admin"],
+      "text": "会员企业入驻需提交营业执照副本、经办人身份证复印件与入驻申请表，材料齐全后 3 个工作日内完成审核。"
+    },
+    {
+      "doc_id": "doc-membership-002",
+      "title": "《会员权益说明》（v1.4）",
+      "version": "v1.4",
+      "heading_path": "权益等级 > 标准会员",
+      "keywords": ["权益", "会员等级", "标准会员", "会议室"],
+      "visible_to": ["member", "sales", "admin"],
+      "text": "标准会员可免费使用共享会议室每月 8 小时，超出部分按每小时 20000 分计费。"
+    },
+    {
+      "doc_id": "doc-sop-101",
+      "title": "《场地预约 SOP》（v3.0）",
+      "version": "v3.0",
+      "heading_path": "预约流程 > 审批节点",
+      "keywords": ["场地", "预约", "审批", "sop"],
+      "visible_to": ["operator", "admin"],
+      "text": "场地预约由运营专员初审、场地方负责人复核，两级审批通过后预约生效。"
+    },
+    {
+      "doc_id": "doc-invest-201",
+      "title": "《招商业务员线索流转规范》（v1.0）",
+      "version": "v1.0",
+      "heading_path": "线索管理 > 分派规则",
+      "keywords": ["招商", "线索", "分派", "业务员"],
+      "visible_to": ["sales", "admin"],
+      "text": "招商线索按区域自动分派给对应招商业务员，24 小时内未跟进的线索回收至公共线索池。"
+    },
+    {
+      "doc_id": "doc-internal-301",
+      "title": "《内部结算口径备忘》（内部）",
+      "version": "v0.9",
+      "heading_path": "财务口径 > 内部备忘",
+      "keywords": ["结算", "口径", "内部", "财务"],
+      "visible_to": ["admin"],
+      "text": "内部备忘：场地结算与佣金口径以财务部 10 月备忘为准，仅限管理员查阅。"
+    }
+  ]
+}

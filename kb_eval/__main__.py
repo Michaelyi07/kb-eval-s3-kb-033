@@ -1,0 +1,161 @@
+"""kb-eval CLI entry point.
+
+Usage:
+    python -m kb_eval run --dataset fixtures/dataset/dataset.jsonl \
+        --report-md report.md --report-json report.json
+    python -m kb_eval compare --baseline report.json --current report2.json \
+        --compare-md compare.md [--tolerance-pp 2.0]
+
+Exit codes:
+    0  gate passed
+    1  gate violated (leaks > 0, or regression beyond tolerance in compare)
+    2  usage / IO error
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+
+# Windows GBK 代码页兜底（仓库 AGENTS.md 铁律 3：stdout 交付程序强制 UTF-8）
+if sys.stdout and hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
+from kb_eval.ask_client import AskClient, ReviewQueue
+from kb_eval.compare import (
+    DEFAULT_TOLERANCE_PP,
+    compare_runs,
+    compare_to_markdown,
+    load_run,
+)
+from kb_eval.metrics import ALL_METRICS
+from kb_eval.models import AskResponse, EvalItem
+from kb_eval.report import CaseResult, RunResult, to_json, to_markdown
+
+
+def _load_dataset(path: str) -> list[EvalItem]:
+    items: list[EvalItem] = []
+    with open(path, encoding="utf-8") as f:
+        for lineno, line in enumerate(f, 1):
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                items.append(EvalItem.from_dict(json.loads(line)))
+            except (ValueError, json.JSONDecodeError) as e:
+                raise SystemExit(f"dataset line {lineno}: {e}")
+    return items
+
+
+def cmd_run(args: argparse.Namespace) -> int:
+    items = _load_dataset(args.dataset)
+    if not items:
+        print("dataset is empty", file=sys.stderr)
+        return 2
+    client = AskClient(ask_url=args.ask_url)
+    queue = ReviewQueue(Path(args.review_queue))
+    run = RunResult(
+        run_id=args.run_id or time.strftime("run_%Y%m%d_%H%M%S"),
+        started_at=time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+        dataset_path=args.dataset,
+        ask_backend=args.ask_url or "in-process stub (fixtures/kb_stub_corpus.json)",
+        review_queue_path=args.review_queue,
+    )
+    t0 = time.monotonic()
+    for item in items:
+        raw = client.ask(item.question, item.asker_role)
+        queue.register(item.case_id, item.question, item.asker_role, raw)
+        try:
+            resp = AskResponse.from_dict(raw)
+        except ValueError as e:
+            print(f"{item.case_id}: ask response contract violation: {e}", file=sys.stderr)
+            return 2
+        metrics = {name: fn(item, resp) for name, fn in ALL_METRICS.items()}
+        run.cases.append(
+            CaseResult(
+                case_id=item.case_id,
+                question=item.question,
+                asker_role=item.asker_role,
+                refused=resp.refused,
+                metrics=metrics,
+                expected_doc_ids=item.expected_doc_ids,
+                cited_doc_ids=sorted(resp.cited_doc_ids()),
+            )
+        )
+    run.elapsed_s = time.monotonic() - t0
+    run.compute_aggregates()
+
+    Path(args.report_md).write_text(to_markdown(run), encoding="utf-8")
+    Path(args.report_json).write_text(to_json(run), encoding="utf-8")
+    print(f"[kb-eval] run {run.run_id}: {len(run.cases)} cases, "
+          f"leaks={run.aggregates['permission_leak_count']}")
+    for k in run.aggregates:
+        v = run.aggregates[k]
+        print(f"  {k}: {v}" if k == "permission_leak_count" else f"  {k}: {float(v)*100:.1f}%")
+
+    # CI gate for a single run: leaks must be 0
+    run_json = json.loads(to_json(run))
+    from kb_eval.compare import gate_run
+
+    violations = gate_run(run_json)
+    for v in violations:
+        print(f"[kb-eval] GATE: {v}", file=sys.stderr)
+    return 1 if violations else 0
+
+
+def cmd_compare(args: argparse.Namespace) -> int:
+    baseline = load_run(args.baseline)
+    current = load_run(args.current)
+    cmp = compare_runs(baseline, current, tolerance_pp=args.tolerance_pp)
+    md = compare_to_markdown(cmp, args.baseline, args.current)
+    if args.compare_md:
+        Path(args.compare_md).write_text(md, encoding="utf-8")
+    if args.compare_json:
+        Path(args.compare_json).write_text(
+            json.dumps(cmp, ensure_ascii=False, indent=1), encoding="utf-8"
+        )
+    print(md)
+    for v in cmp["violations"]:
+        print(f"[kb-eval] GATE: {v}", file=sys.stderr)
+    return 0 if cmp["passed"] else 1
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="kb-eval", description="知识问答评测 CLI（S3-KB-033）")
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    r = sub.add_parser("run", help="运行一次评测")
+    r.add_argument("--dataset", required=True, help="评测集 JSONL 路径")
+    r.add_argument("--report-md", default="report.md")
+    r.add_argument("--report-json", default="report.json")
+    r.add_argument("--ask-url", default="", help="/api/kb/ask 测试环境地址；留空用内置桩")
+    r.add_argument("--review-queue", default="review_queue.jsonl",
+                   help="AI 复核队列登记文件（仅本地测试环境）")
+    r.add_argument("--run-id", default="")
+
+    c = sub.add_parser("compare", help="对比两次运行")
+    c.add_argument("--baseline", required=True, help="基线运行 report.json")
+    c.add_argument("--current", required=True, help="本次运行 report.json")
+    c.add_argument("--compare-md", default="compare.md")
+    c.add_argument("--compare-json", default="")
+    c.add_argument("--tolerance-pp", type=float, default=DEFAULT_TOLERANCE_PP,
+                   help="指标退步容忍度（百分点，默认 2.0）")
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    try:
+        if args.cmd == "run":
+            return cmd_run(args)
+        return cmd_compare(args)
+    except OSError as e:
+        print(f"[kb-eval] IO error: {e}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

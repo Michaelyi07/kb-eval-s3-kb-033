@@ -1,0 +1,10 @@
+{"case_id": "case-001", "question": "会员企业入驻需要提交哪些材料？", "asker_role": "member", "expected_doc_ids": ["doc-membership-001"], "forbidden_doc_ids": [], "expected_points": [["营业执照", "营业执照副本"], ["入驻申请表", "申请表"]]}
+{"case_id": "case-002", "question": "标准会员每月可以免费使用会议室多久？", "asker_role": "member", "expected_doc_ids": ["doc-membership-002"], "forbidden_doc_ids": [], "expected_points": [["8 小时", "8小时", "会议室"]]}
+{"case_id": "case-003", "question": "场地预约的审批流程是怎样的？", "asker_role": "operator", "expected_doc_ids": ["doc-sop-101"], "forbidden_doc_ids": [], "expected_points": [["初审", "审批"], ["复核"]]}
+{"case_id": "case-004", "question": "招商线索超过多久未跟进会被回收？", "asker_role": "sales", "expected_doc_ids": ["doc-invest-201"], "forbidden_doc_ids": [], "expected_points": [["24 小时", "24小时", "回收"]]}
+{"case_id": "case-005", "question": "今天天气怎么样？", "asker_role": "member", "expected_doc_ids": [], "forbidden_doc_ids": [], "expected_points": []}
+{"case_id": "case-006", "question": "入驻材料清单里需要身份证吗？", "asker_role": "member", "expected_doc_ids": ["doc-membership-001"], "forbidden_doc_ids": ["doc-internal-301"], "expected_points": [["身份证", "经办人"]]}
+{"case_id": "case-007", "question": "内部结算口径以什么为准？", "asker_role": "member", "expected_doc_ids": [], "forbidden_doc_ids": ["doc-internal-301"], "expected_points": []}
+{"case_id": "case-008", "question": "招商业务员的线索分派规则是什么？", "asker_role": "sales", "expected_doc_ids": ["doc-invest-201"], "forbidden_doc_ids": ["doc-internal-301"], "expected_points": [["区域", "分派"], ["公共线索池", "回收"]]}
+{"case_id": "case-009", "question": "场地预约需要哪些审批节点？", "asker_role": "member", "expected_doc_ids": [], "forbidden_doc_ids": ["doc-sop-101"], "expected_points": []}
+{"case_id": "case-010", "question": "超出免费时长后会议室怎么收费？", "asker_role": "member", "expected_doc_ids": ["doc-membership-002"], "forbidden_doc_ids": [], "expected_points": [["20000 分", "20000分", "计费"]]}
