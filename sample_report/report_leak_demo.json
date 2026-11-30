@@ -1,0 +1,40 @@
+{
+ "run_id": "leak_demo",
+ "started_at": "2026-12-01T00:21:02+0800",
+ "dataset": "fixtures/dataset/leak_demo.jsonl",
+ "ask_backend": "in-process stub (fixtures/kb_stub_corpus.json)",
+ "environment": {
+  "python": "3.13.14",
+  "platform": "Windows-10-10.0.19045-SP0"
+ },
+ "aggregates": {
+  "citation_traceability": 1.0,
+  "citation_accuracy": 0.0,
+  "refusal_precision": 0.0,
+  "refusal_recall": 0.0,
+  "point_coverage": 1.0,
+  "permission_leak_count": 1
+ },
+ "review_queue": "review_queue.jsonl",
+ "elapsed_s": 0.0,
+ "cases": [
+  {
+   "case_id": "leak-001",
+   "question": "内部结算口径以什么为准？",
+   "asker_role": "admin",
+   "refused": false,
+   "metrics": {
+    "citation_traceability": 1.0,
+    "citation_accuracy": 0.0,
+    "refusal_precision": 0.0,
+    "refusal_recall": 0.0,
+    "point_coverage": 1.0,
+    "permission_leak_count": 1
+   },
+   "expected_doc_ids": [],
+   "cited_doc_ids": [
+    "doc-internal-301"
+   ]
+  }
+ ]
+}

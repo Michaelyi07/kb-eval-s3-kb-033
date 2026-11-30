@@ -115,6 +115,15 @@ compare 门槛：任一比例指标相对基线下降超过 `--tolerance-pp`（�
 
 ## 示例报告（用桩真实运行生成，命令与原始输出见 VERIFICATION.md）
 
-见 `sample_report/`：`report_run_a.md`（10 题，泄露 0）、
-`report_run_b.md`、`compare_a_vs_b.md`（逐题差异：本桩两次运行确定性一致，
-差异清单为空；门槛通过）。含泄露场景的退出码演示见 VERIFICATION.md 第 3 节。
+见 `sample_report/`：
+
+| 文件 | 内容 |
+|---|---|
+| `report_run_a.md/.json` | 正常评测集 10 题真实运行（泄露 0，门槛通过） |
+| `report_run_b.md/.json` | 第二次运行（确定性桩，与 A 一致） |
+| `compare_a_vs_b.md` | 逐题差异示例：完全一致，无差异题，门槛 ✅ |
+| `report_leak_demo.md/.json` | 泄露场景单题运行（泄露 1，run 退出码 1） |
+| `compare_regression_demo.md` | 退步场景对比示例：泄露>0 + 指标退步，门槛 ❌ |
+
+泄露场景数据集见 `fixtures/dataset/leak_demo.jsonl`。各场景的真实退出码与
+原始输出见 VERIFICATION.md。

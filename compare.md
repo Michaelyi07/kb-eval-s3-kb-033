@@ -1,7 +1,7 @@
 # kb-eval compare 报告（两次运行逐题对比）
 
-- 基线运行：`D:\tmp\pytest-of-Administrator\pytest-308\test_compare_cli_exit_0_pass0\b.json`
-- 本次运行：`D:\tmp\pytest-of-Administrator\pytest-308\test_compare_cli_exit_0_pass0\c.json`
+- 基线运行：`D:\tmp\pytest-of-Administrator\pytest-309\test_compare_cli_exit_0_pass0\b.json`
+- 本次运行：`D:\tmp\pytest-of-Administrator\pytest-309\test_compare_cli_exit_0_pass0\c.json`
 - 容忍度：2.0 个百分点
 - CI 门槛：✅ 通过
 
