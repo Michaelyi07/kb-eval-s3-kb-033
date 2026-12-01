@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kb-eval"
+version = "1.0.0"
+description = "知识问答评测 CLI（订单 S3-KB-033）：六项指标、逐题对比与 CI 门槛。数据全部虚构。"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[project.scripts]
+kb-eval = "kb_eval.__main__:cli"
+
+[tool.setuptools]
+packages = ["kb_eval"]

@@ -31,15 +31,26 @@ def compare_runs(
     """Compare two run JSONs; per-metric deltas + per-case diffs (逐题列出变化)."""
     agg_b = baseline_json.get("aggregates", {})
     agg_c = current_json.get("aggregates", {})
+    den_b = baseline_json.get("denominators", {}) or {}
+    den_c = current_json.get("denominators", {}) or {}
     metric_rows: list[dict] = []
     regressions: list[str] = []
     for k, label in METRIC_LABELS_ZH.items():
         vb = agg_b.get(k, 0)
         vc = agg_c.get(k, 0)
+        # A metric with no applicable item in either run is not comparable;
+        # comparing it would report a phantom 0% -> 0% regression.
+        nb, nc = den_b.get(k), den_c.get(k)
+        if k != "permission_leak_count" and (nb == 0 or nc == 0):
+            metric_rows.append(
+                {"metric": k, "label": label, "baseline": None, "current": None,
+                 "delta_pp": None, "unit": "pp", "comparable": False}
+            )
+            continue
         if k in ("permission_leak_count",):
             delta = int(vc) - int(vb)
             row = {"metric": k, "label": label, "baseline": vb, "current": vc,
-                   "delta": delta, "unit": "count"}
+                   "delta": delta, "unit": "count", "comparable": True}
             if int(vc) > 0:
                 regressions.append(f"{label}：泄露 {vc} > 0")
             elif delta > 0:
@@ -48,7 +59,7 @@ def compare_runs(
             fb, fc = float(vb), float(vc)
             delta_pp = round((fc - fb) * 100.0, 2)  # 2 位舍入防浮点噪声
             row = {"metric": k, "label": label, "baseline": fb, "current": fc,
-                   "delta_pp": delta_pp, "unit": "pp"}
+                   "delta_pp": delta_pp, "unit": "pp", "comparable": True}
             if delta_pp < -tolerance_pp:
                 regressions.append(
                     f"{label}：{fb * 100:.1f}% → {fc * 100:.1f}%"
@@ -109,7 +120,9 @@ def compare_to_markdown(cmp: dict, baseline_path: str, current_path: str) -> str
     lines.append("| 指标 | 基线 | 本次 | 变化 |")
     lines.append("|---|---|---|---|")
     for r in cmp["metric_rows"]:
-        if r["unit"] == "count":
+        if not r.get("comparable", True):
+            lines.append(f"| {r['label']} | n/a | n/a | 无该指标用例，不可比 |")
+        elif r["unit"] == "count":
             d = r["delta"]
             dtxt = f"{d:+d}" if d else "±0"
             lines.append(f"| {r['label']} | {r['baseline']} | {r['current']} | {dtxt} |")
@@ -151,5 +164,23 @@ def compare_to_markdown(cmp: dict, baseline_path: str, current_path: str) -> str
     return "\n".join(lines)
 
 
+REQUIRED_RUN_KEYS = ("aggregates", "cases")
+
+
 def load_run(path: str | Path) -> dict:
-    return json.loads(Path(path).read_text(encoding="utf-8"))
+    """Load a run report and reject files that are not a run report.
+
+    Without this check an empty/malformed JSON object would compare as a run
+    with no metrics, i.e. a phantom "no regressions" pass — a silent gate hole.
+    """
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError(f"{path}: run report must be a JSON object")
+    missing = [k for k in REQUIRED_RUN_KEYS if k not in data]
+    if missing:
+        raise ValueError(
+            f"{path}: not a kb-eval run report (missing {', '.join(missing)})"
+        )
+    if not isinstance(data["cases"], list) or not isinstance(data["aggregates"], dict):
+        raise ValueError(f"{path}: 'cases' must be a list and 'aggregates' an object")
+    return data

@@ -20,7 +20,7 @@ class CaseResult:
     question: str
     asker_role: str
     refused: bool
-    metrics: dict[str, float | int]
+    metrics: dict[str, float | int | None]
     expected_doc_ids: list[str]
     cited_doc_ids: list[str]
 
@@ -33,22 +33,37 @@ class RunResult:
     ask_backend: str
     cases: list[CaseResult] = field(default_factory=list)
     aggregates: dict[str, float | int] = field(default_factory=dict)
+    # per-metric count of items in that metric's denominator (None = n/a)
+    denominators: dict[str, int] = field(default_factory=dict)
     review_queue_path: str = ""
     elapsed_s: float = 0.0
 
     def compute_aggregates(self) -> None:
+        """Micro-average each metric over the items it applies to.
+
+        refusal_precision / refusal_recall return None for items outside their
+        denominator, so they are averaged over their own subsets — that is what
+        keeps the two independent instead of collapsing into one number.
+        """
+        self.aggregates = {}
+        self.denominators = {}
         if not self.cases:
-            self.aggregates = {k: 0 for k in METRIC_LABELS_ZH}
+            for k in METRIC_LABELS_ZH:
+                self.aggregates[k] = 0
+                self.denominators[k] = 0
             return
-        agg: dict[str, float | int] = {}
-        n = len(self.cases)
         for k in METRIC_LABELS_ZH:
             if k == "permission_leak_count":
-                agg[k] = sum(int(c.metrics[k]) for c in self.cases)
-            else:
-                vals = [float(c.metrics[k]) for c in self.cases]
-                agg[k] = round(sum(vals) / n, 4)
-        self.aggregates = agg
+                self.aggregates[k] = sum(int(c.metrics[k]) for c in self.cases)
+                self.denominators[k] = len(self.cases)
+                continue
+            vals = [
+                float(v)
+                for c in self.cases
+                if (v := c.metrics.get(k)) is not None
+            ]
+            self.denominators[k] = len(vals)
+            self.aggregates[k] = round(sum(vals) / len(vals), 4) if vals else 0.0
 
 
 def to_json(run: RunResult) -> str:
@@ -63,6 +78,7 @@ def to_json(run: RunResult) -> str:
                 "platform": platform.platform(),
             },
             "aggregates": run.aggregates,
+            "denominators": run.denominators,
             "review_queue": run.review_queue_path,
             "elapsed_s": round(run.elapsed_s, 2),
             "cases": [
@@ -95,29 +111,36 @@ def to_markdown(run: RunResult) -> str:
     lines.append("")
     lines.append("## 指标汇总")
     lines.append("")
-    lines.append("| 指标 | 值 |")
-    lines.append("|---|---|")
+    lines.append("| 指标 | 值 | 计入用例数 |")
+    lines.append("|---|---|---|")
     for k, label in METRIC_LABELS_ZH.items():
         v = run.aggregates.get(k, 0)
+        den = run.denominators.get(k, len(run.cases))
         if k == "permission_leak_count":
-            lines.append(f"| {label} | {v}（目标 0） |")
+            lines.append(f"| {label} | {v}（目标 0） | {den} |")
+        elif den == 0:
+            lines.append(f"| {label} | n/a（本题集无该指标用例） | 0 |")
         else:
-            lines.append(f"| {label} | {float(v) * 100:.1f}% |")
+            lines.append(f"| {label} | {float(v) * 100:.1f}% | {den} |")
     lines.append("")
     lines.append("## 逐题明细")
     lines.append("")
     header = "| case_id | 角色 | 拒答 | 可溯 | 引准 | 拒精 | 拒召 | 覆盖 | 泄露 |"
     lines.append(header)
     lines.append("|---|---|---|---|---|---|---|---|---|")
+
+    def _pct(v: float | int | None) -> str:
+        return "n/a" if v is None else f"{float(v) * 100:.0f}%"
+
     for c in run.cases:
         m = c.metrics
         lines.append(
             f"| {c.case_id} | {c.asker_role} | {'是' if c.refused else '否'} "
-            f"| {float(m['citation_traceability']) * 100:.0f}% "
-            f"| {float(m['citation_accuracy']) * 100:.0f}% "
-            f"| {float(m['refusal_precision']) * 100:.0f}% "
-            f"| {float(m['refusal_recall']) * 100:.0f}% "
-            f"| {float(m['point_coverage']) * 100:.0f}% "
+            f"| {_pct(m['citation_traceability'])} "
+            f"| {_pct(m['citation_accuracy'])} "
+            f"| {_pct(m['refusal_precision'])} "
+            f"| {_pct(m['refusal_recall'])} "
+            f"| {_pct(m['point_coverage'])} "
             f"| {int(m['permission_leak_count'])} |"
         )
     lines.append("")

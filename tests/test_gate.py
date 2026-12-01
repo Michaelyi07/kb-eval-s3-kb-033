@@ -161,3 +161,37 @@ class TestCompareGate:
         md = (tmp_path / "r.md").read_text(encoding="utf-8")
         js = json.loads((tmp_path / "r.json").read_text(encoding="utf-8"))
         assert "指标汇总" in md and js["aggregates"]["permission_leak_count"] == 0
+
+
+class TestRealArtifactGate:
+    """Gate tests driven by the committed sample_report artifacts, not by
+    synthetic constants: this pins that the CLI's own output really flows
+    through compare (the synthetic run_json() cases above only exercise the
+    arithmetic of compare_runs)."""
+
+    SAMPLE = __import__("pathlib").Path(__file__).resolve().parent.parent / "sample_report"
+
+    def test_compare_sample_run_a_vs_run_b_passes(self, tmp_path, capsys):
+        rc = main(["compare",
+                   "--baseline", str(self.SAMPLE / "report_run_a.json"),
+                   "--current", str(self.SAMPLE / "report_run_b.json"),
+                   "--compare-md", str(tmp_path / "cmp.md")])
+        assert rc == 0
+        assert "无逐题差异" in capsys.readouterr().out
+
+    def test_compare_sample_run_a_vs_leak_demo_fails(self, tmp_path, capsys):
+        rc = main(["compare",
+                   "--baseline", str(self.SAMPLE / "report_run_a.json"),
+                   "--current", str(self.SAMPLE / "report_leak_demo.json"),
+                   "--compare-md", str(tmp_path / "cmp.md")])
+        assert rc == 1
+        assert "超过容忍度" in capsys.readouterr().out
+
+    def test_malformed_report_is_rejected_not_silently_passed(self, tmp_path, capsys):
+        """An empty JSON object used to compare as a run with no metrics and
+        'pass'. It must be a usage/contract error (exit 2), never a pass."""
+        bad = tmp_path / "bad.json"
+        bad.write_text("{}", encoding="utf-8")
+        rc = main(["compare", "--baseline", str(bad), "--current", str(bad)])
+        assert rc == 2
+        assert "not a kb-eval run report" in capsys.readouterr().err

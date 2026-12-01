@@ -31,23 +31,42 @@ from kb_eval.compare import (
     compare_to_markdown,
     load_run,
 )
-from kb_eval.metrics import ALL_METRICS
+from kb_eval.metrics import ALL_METRICS, MetricContext
 from kb_eval.models import AskResponse, EvalItem
 from kb_eval.report import CaseResult, RunResult, to_json, to_markdown
 
 
 def _load_dataset(path: str) -> list[EvalItem]:
     items: list[EvalItem] = []
-    with open(path, encoding="utf-8") as f:
-        for lineno, line in enumerate(f, 1):
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                items.append(EvalItem.from_dict(json.loads(line)))
-            except (ValueError, json.JSONDecodeError) as e:
-                raise SystemExit(f"dataset line {lineno}: {e}")
+    try:
+        with open(path, encoding="utf-8") as f:
+            for lineno, line in enumerate(f, 1):
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    items.append(EvalItem.from_dict(json.loads(line)))
+                except (ValueError, json.JSONDecodeError) as e:
+                    raise SystemExit(f"dataset line {lineno}: {e}")
+    except OSError as e:
+        print(f"[kb-eval] IO error: cannot read dataset {path}: {e}", file=sys.stderr)
+        raise SystemExit(2)
     return items
+
+
+def _load_fingerprints() -> dict[str, str]:
+    """doc_id -> full text, used as the answer-text fingerprint corpus.
+
+    Annotation-side corpus for the leak check (the answer itself stays
+    black-box). Loaded from the same fixture that drives the stub; a real run
+    would point this at the knowledge-base export.
+    """
+    from kb_eval.stub_backend import corpus_doc_texts
+
+    try:
+        return corpus_doc_texts()
+    except (OSError, ValueError, KeyError):
+        return {}
 
 
 def cmd_run(args: argparse.Namespace) -> int:
@@ -55,6 +74,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     if not items:
         print("dataset is empty", file=sys.stderr)
         return 2
+    ctx = MetricContext(doc_texts=_load_fingerprints())
     client = AskClient(ask_url=args.ask_url)
     queue = ReviewQueue(Path(args.review_queue))
     run = RunResult(
@@ -73,7 +93,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         except ValueError as e:
             print(f"{item.case_id}: ask response contract violation: {e}", file=sys.stderr)
             return 2
-        metrics = {name: fn(item, resp) for name, fn in ALL_METRICS.items()}
+        metrics = {name: fn(item, resp, ctx) for name, fn in ALL_METRICS.items()}
         run.cases.append(
             CaseResult(
                 case_id=item.case_id,
@@ -94,7 +114,13 @@ def cmd_run(args: argparse.Namespace) -> int:
           f"leaks={run.aggregates['permission_leak_count']}")
     for k in run.aggregates:
         v = run.aggregates[k]
-        print(f"  {k}: {v}" if k == "permission_leak_count" else f"  {k}: {float(v)*100:.1f}%")
+        den = run.denominators.get(k, len(run.cases))
+        if k == "permission_leak_count":
+            print(f"  {k}: {v}")
+        elif den == 0:
+            print(f"  {k}: n/a (no applicable item)")
+        else:
+            print(f"  {k}: {float(v)*100:.1f}% (n={den})")
 
     # CI gate for a single run: leaks must be 0
     run_json = json.loads(to_json(run))
@@ -152,9 +178,21 @@ def main(argv: list[str] | None = None) -> int:
         if args.cmd == "run":
             return cmd_run(args)
         return cmd_compare(args)
-    except OSError as e:
-        print(f"[kb-eval] IO error: {e}", file=sys.stderr)
+    except SystemExit as e:
+        # _load_dataset raises SystemExit(str) for contract violations: Python
+        # would turn it into exit 1, but README promises 2 = 用法/IO/契约错误.
+        if isinstance(e.code, str):
+            print(f"[kb-eval] {e.code}", file=sys.stderr)
+            return 2
+        raise
+    except (OSError, json.JSONDecodeError, ValueError) as e:
+        print(f"[kb-eval] IO/parse/contract error: {e}", file=sys.stderr)
         return 2
+
+
+def cli() -> None:
+    """console_scripts entry point (pyproject: kb-eval = kb_eval.__main__:cli)."""
+    raise SystemExit(main())
 
 
 if __name__ == "__main__":

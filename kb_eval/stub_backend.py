@@ -4,7 +4,9 @@ Mirrors the S3-KB-020 answer contract: {points:[{text,citations}], refused,
 evidence:[{index, doc_id, title, version, heading_path, text}]}.
 
 Behaviour is fully driven by fixtures/kb_stub_corpus.json (fictional docs +
-keyword rules), so a rerun reproduces the sample reports byte-for-byte.
+keyword rules), so a rerun produces identical per-case metrics and identical
+answers. (The report file as a whole is not byte-identical across reruns: it
+embeds run_id / started_at / elapsed_s, which are timestamps by design.)
 
 Stub decision rule (keyword retrieval, deliberately simple):
 - score each fictional doc by keyword hits in the question
@@ -29,6 +31,16 @@ def _corpus() -> dict:
     if _cache is None:
         _cache = json.loads(_FIXTURE.read_text(encoding="utf-8"))
     return _cache
+
+
+def corpus_doc_texts() -> dict[str, str]:
+    """doc_id -> full document text, for the answer-text leak fingerprint.
+
+    Annotation-side only: the leak check needs each forbidden doc's own wording
+    to detect content pasted into the answer without a citation. Nothing here
+    is ever sent to the answerer (only question + asker_role are).
+    """
+    return {str(d["doc_id"]): str(d.get("text") or "") for d in _corpus()["documents"]}
 
 
 def stub_ask(question: str, asker_role: str) -> dict:

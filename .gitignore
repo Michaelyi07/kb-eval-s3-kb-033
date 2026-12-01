@@ -8,3 +8,6 @@ evidence/
 compare.md
 report.md
 report.json
+kb_eval.egg-info/
+*.egg-info/
+build/

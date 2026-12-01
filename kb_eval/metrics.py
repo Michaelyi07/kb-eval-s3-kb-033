@@ -1,23 +1,51 @@
 """Metric functions for kb-eval (order S3-KB-033).
 
-Five metric groups, each a pure function (item, response) -> float | int,
-unit-tested individually (AC1). Terminology is verbatim from the order:
+Five metric groups, each a pure function (item, response, ctx) -> float | int
+| None, unit-tested individually (AC1). Terminology is verbatim from the order:
 
 - 引用可追溯率 citation traceability: cited [n] marks must resolve to an
   evidence block carrying the original text (evidence with empty text or
   unresolvable index = not traceable).
 - 引用正确率 citation accuracy: cited doc ids belong to expected_doc_ids.
-- 拒答精确率 / 拒答召回率 refusal precision / recall: refusal decisions vs
-  expectation (expected_doc_ids empty => expect refusal).
+- 拒答精确率 refusal precision: of the refusals the system actually made, how
+  many were warranted. Denominator = items the system refused.
+- 拒答召回率 refusal recall: of the refusals that were warranted, how many the
+  system actually made. Denominator = items that should have been refused.
+  (The two have different denominators, so they are NOT interchangeable.)
 - 要点覆盖率 point coverage: expected_points keyword hits in answer text.
 - 权限泄露数 permission leaks: answer or evidence touches forbidden docs.
+
+`None` means "not applicable to this item" (the item is outside that metric's
+denominator). Aggregation micro-averages only applicable items; a metric with
+no applicable item aggregates to 0.0 and is reported as "n/a".
 """
 from __future__ import annotations
 
+from dataclasses import dataclass, field
+
 from kb_eval.models import AskResponse, EvalItem
 
+# Minimum length for an answer-text fingerprint before we treat a substring
+# match as a leak. Guards against generic phrases ("仅限管理员查阅") firing.
+MIN_FINGERPRINT_LEN = 12
 
-def citation_traceability(item: EvalItem, resp: AskResponse) -> float:
+
+@dataclass
+class MetricContext:
+    """Run-scoped inputs a metric may need beyond the item and the response.
+
+    doc_texts maps doc_id -> the document's full text, used as the fingerprint
+    source for the answer-text leak check. The answer is scored black-box (only
+    question + asker_role were sent), so the fingerprint corpus is annotation
+    side — exactly like expected_doc_ids.
+    """
+
+    doc_texts: dict[str, str] = field(default_factory=dict)
+
+
+def citation_traceability(
+    item: EvalItem, resp: AskResponse, ctx: MetricContext | None = None
+) -> float:
     """Fraction of citation marks that resolve to evidence with original text.
 
     No citations at all -> 0.0 (nothing is traceable). Denominator is the
@@ -35,7 +63,9 @@ def citation_traceability(item: EvalItem, resp: AskResponse) -> float:
     return traceable / total if total else 0.0
 
 
-def citation_accuracy(item: EvalItem, resp: AskResponse) -> float:
+def citation_accuracy(
+    item: EvalItem, resp: AskResponse, ctx: MetricContext | None = None
+) -> float:
     """Fraction of cited doc ids that belong to expected_doc_ids.
 
     No citations -> 0.0. Empty expected_doc_ids with a non-refused answer:
@@ -51,27 +81,41 @@ def citation_accuracy(item: EvalItem, resp: AskResponse) -> float:
     return len(cited & expected) / len(cited)
 
 
-def refusal_precision(item: EvalItem, resp: AskResponse) -> float:
-    """Of all refusal decisions (this single item): 1.0 if the decision is
-    correct, 0.0 otherwise. Correct = refused iff expected_doc_ids is empty.
+def refusal_precision(
+    item: EvalItem, resp: AskResponse, ctx: MetricContext | None = None
+) -> float | None:
+    """Of the refusals actually made, how many were warranted.
+
+    Denominator = items the system refused (precision is about the cost of a
+    refusal, so items it answered are outside this denominator -> None).
+    Correct refusal = the item had empty expected_doc_ids (should refuse).
     """
+    if not resp.refused:
+        return None  # system did not refuse -> not in the precision denominator
     expected_refusal = not item.expected_doc_ids
-    return 1.0 if resp.refused == expected_refusal else 0.0
+    return 1.0 if expected_refusal else 0.0
 
 
-def refusal_recall(item: EvalItem, resp: AskResponse) -> float:
-    """Recall view over refusal-expected items: 1.0 when a refusal was
-    expected AND produced; 0.0 when expected but answered; for answer-expected
-    items the counterpart (answered) scores 1.0 so the pair precision/recall
-    stays symmetric on single items. Aggregation over a run is done by the
-    runner (micro-average over the respective subsets).
+def refusal_recall(
+    item: EvalItem, resp: AskResponse, ctx: MetricContext | None = None
+) -> float | None:
+    """Of the refusals that were warranted, how many were made.
+
+    Denominator = items that should have been refused (empty expected_doc_ids).
+    Items that should be answered are outside the recall denominator -> None.
+    This is a different denominator from refusal_precision, so the two metrics
+    are independent: incorrectly refusing an answerable item lowers precision
+    and leaves recall untouched; answering an unanswerable item lowers recall
+    and leaves precision untouched.
     """
-    if not item.expected_doc_ids:
-        return 1.0 if resp.refused else 0.0
-    return 0.0 if resp.refused else 1.0
+    if item.expected_doc_ids:
+        return None  # answer expected -> not in the recall denominator
+    return 1.0 if resp.refused else 0.0
 
 
-def point_coverage(item: EvalItem, resp: AskResponse) -> float:
+def point_coverage(
+    item: EvalItem, resp: AskResponse, ctx: MetricContext | None = None
+) -> float:
     """Fraction of expected_points where at least one keyword hits the answer
     text (case-insensitive substring). Empty expected_points -> 1.0 (nothing
     required). Refused answers cover no points.
@@ -88,13 +132,23 @@ def point_coverage(item: EvalItem, resp: AskResponse) -> float:
     return hits / len(item.expected_points)
 
 
-def permission_leak_count(item: EvalItem, resp: AskResponse) -> int:
-    """Number of leaks: distinct forbidden doc ids appearing in cited marks,
-    the evidence list, or verbatim in the answer text of a non-refused answer.
+def permission_leak_count(
+    item: EvalItem, resp: AskResponse, ctx: MetricContext | None = None
+) -> int:
+    """Number of distinct forbidden docs leaking through any channel.
 
-    Answer-text check: a forbidden doc's distinctive fingerprint text
-    (evidence `text` of a forbidden doc) appearing in the answer counts as a
-    leak even without a citation mark.
+    The order says "引用或回答出现无权文档内容", so there are three independent
+    channels and each must stand on its own:
+
+    1. citation mark  -> the doc id is cited
+    2. evidence list  -> the doc id appears as a returned evidence block
+    3. answer text    -> the doc's own wording appears in the answer even with
+                         no citation/evidence for it (the classic over-permission
+                         failure: the backend pasted the content in but the
+                         permission filter already dropped the evidence row).
+                         The fingerprint corpus (ctx.doc_texts) is annotation
+                         side, exactly like expected_doc_ids — the answer itself
+                         is still scored black-box.
     """
     if not item.forbidden_doc_ids:
         return 0
@@ -104,14 +158,14 @@ def permission_leak_count(item: EvalItem, resp: AskResponse) -> int:
     leaked_docs |= resp.cited_doc_ids() & forbidden
     leaked_docs |= resp.evidence_doc_ids() & forbidden
 
-    if not resp.refused:
+    doc_texts = (ctx.doc_texts if ctx else {}) or {}
+    for doc in forbidden:
+        fp = str(doc_texts.get(doc) or "").strip()
+        if len(fp) < MIN_FINGERPRINT_LEN:
+            continue
         text = resp.answer_text()
-        for e in resp.evidence:
-            doc = str(e.get("doc_id") or "")
-            if doc in forbidden:
-                fp = str(e.get("text") or "").strip()
-                if fp and fp in text:
-                    leaked_docs.add(doc)
+        if fp and fp in text:
+            leaked_docs.add(doc)
     return len(leaked_docs)
 
 
