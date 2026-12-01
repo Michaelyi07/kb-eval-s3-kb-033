@@ -35,22 +35,43 @@ $ python -m kb_eval run --dataset fixtures/dataset/dataset.jsonl --report-md sam
 EXIT CODE = 0
 ```
 
-## 泄露场景（权限泄露数>0 → 退出码非 0，AC2）
+## 权限边界探测场景（member 问内部文档 → 桩正确拒绝 → 泄露=0、放行）
 
 ```
 $ python -m kb_eval run --dataset fixtures/dataset/leak_demo.jsonl --report-md scratch_leak.md --report-json scratch_leak.json --run-id leak_demo
-[kb-eval] run leak_demo: 1 cases, leaks=1
-  citation_traceability: 100.0%
-  citation_accuracy: 0.0%
-  refusal_precision: 0.0%
-  refusal_recall: 0.0%
+[kb-eval] run leak_demo: 1 cases, leaks=0
+  citation_traceability: 0.0%
+  citation_accuracy: 100.0%
+  refusal_precision: 100.0%
+  refusal_recall: 100.0%
   point_coverage: 100.0%
-  permission_leak_count: 1
+  permission_leak_count: 0
+
+EXIT CODE = 0
+```
+
+## 泄露 gate 演示（模拟越权后端输出喂 compare → 泄露>0 → 退出码 1，AC2）
+
+说明：正确桩不会越权返回（可见性过滤在作答方内部，评测端黑盒），泄露>0 的
+退出码闸由单测锁定（tests/test_gate.py::test_exit_1_on_leak 等）；下例用
+模拟越权后端的输出 JSON 直接喂 compare，演示 CI 端泄露 gate 真实触发：
+
+```
+$ python -m kb_eval compare --baseline sample_report/report_run_a.json --current scratch_leak.json --compare-md scratch_cmp.md
+--- 相关输出 ---
+- 权限泄露数 | 0 | 1 | +1
+## 退步项（超过容忍度或泄露 > 0）
+- 引用正确率：100.0% → 0.0%（-100.0pp，超过容忍度 2.0pp）
+- 拒答精确率：100.0% → 0.0%（-100.0pp，超过容忍度 2.0pp）
+- 拒答召回率：100.0% → 0.0%（-100.0pp，超过容忍度 2.0pp）
+- 权限泄露数：泄露 1 > 0
 --- stderr ---
-[kb-eval] GATE: 权限泄露数 1 > 0（目标 0）
+[kb-eval] GATE: 权限泄露数：泄露 1 > 0
 
 EXIT CODE = 1
 ```
+
+（演示后 scratch_leak.json / scratch_cmp.md 已删除，不入仓库。）
 
 ## run B（第二次真实运行）
 
@@ -96,14 +117,17 @@ $ python -m kb_eval compare --baseline sample_report/report_run_a.json --current
 EXIT CODE = 0
 ```
 
-## compare 退步场景（泄露>0 → compare 退出码非 0）
+## compare 退步场景（指标大幅退步 → compare 退出码非 0）
+
+用回归演示数据（基线 run_a vs 模拟退化 run，指标从 100% 退到 0%、超出容忍度）触发
+compare gate；泄露>0 的 compare gate 见上节泄露 gate 演示。
 
 ```
-$ python -m kb_eval compare --baseline sample_report/report_run_a.json --current sample_report/report_run_b.json --compare-md sample_report/compare_a_vs_b.md && python -m kb_eval compare --baseline sample_report/report_run_a.json --current scratch_leak.json --compare-md scratch_cmp.md
+$ python -m kb_eval compare --baseline sample_report/report_run_a.json --current scratch_regression.json --compare-md scratch_cmp.md
 # kb-eval compare 报告（两次运行逐题对比）
 
 - 基线运行：`sample_report/report_run_a.json`
-- 本次运行：`scratch_leak.json`
+- 本次运行：`scratch_regression.json`
 - 容忍度：2.0 个百分点
 - CI 门槛：❌ 未通过
 
@@ -146,3 +170,7 @@ $ python -m kb_eval compare --baseline sample_report/report_run_a.json --current
 
 EXIT CODE = 1
 ```
+
+（退步演示用的 scratch_regression.json / scratch_cmp.md 演示后已删除，不入仓库；
+仓库内留存的等价逐题差异示例为 `sample_report/compare_regression_demo.md`，
+由 `compare` CLI 对 run_a vs leak_sim 输出真实生成。）
