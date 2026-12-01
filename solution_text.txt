@@ -1,4 +1,4 @@
-Delivery: public GitHub repository (anonymously retrievable), commit aec9a44.
+Delivery: public GitHub repository (anonymously retrievable), commit @HEAD7@.
 
 kb-eval is a Python 3.11+ CLI (zero runtime dependencies; pytest is test-only) implementing the evaluation described in this order: the run subcommand calls /api/kb/ask as each item's asker_role, computes six indicator groups, writes Markdown + JSON reports, and enforces a CI gate; the compare subcommand diffs two runs item by item and exits non-zero when any indicator regresses beyond tolerance (default 2 percentage points, env/flag-overridable) or the permission leak count > 0.
 
