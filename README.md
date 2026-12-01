@@ -36,7 +36,7 @@ pytest.ini / requirements.txt
 
 ```bash
 python -m pip install -r requirements.txt
-python -m pytest -q          # 62 项测试
+python -m pytest -q          # 64 项测试
 
 # run：默认用内置桩（确定性：逐题指标与答案完全可复现；
 #      报告文件因内嵌 run_id/started_at/elapsed_s 而非字节级一致）
