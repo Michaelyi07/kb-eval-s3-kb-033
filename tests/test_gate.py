@@ -137,8 +137,12 @@ class TestCompareGate:
         c = tmp_path / "c.json"
         b.write_text(json.dumps(run_json(acc=0.9)), encoding="utf-8")
         c.write_text(json.dumps(run_json(acc=0.9)), encoding="utf-8")
-        rc = main(["compare", "--baseline", str(b), "--current", str(c)])
+        # --compare-md is a CWD-relative default: always redirect it into tmp_path
+        # so the suite never pollutes the repository working tree.
+        rc = main(["compare", "--baseline", str(b), "--current", str(c),
+                   "--compare-md", str(tmp_path / "cmp.md")])
         assert rc == 0
+        assert (tmp_path / "cmp.md").is_file()
 
     def test_report_files_written(self, tmp_path):
         ds = tmp_path / "ds.jsonl"

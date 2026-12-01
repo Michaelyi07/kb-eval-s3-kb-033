@@ -5,7 +5,7 @@ kb-eval is a Python 3.11+ CLI (zero runtime dependencies; pytest is test-only) i
 Acceptance criteria — verbatim quotes and how each is met:
 
 AC1 "Every indicator function has unit tests"
-- Each indicator is a pure function in kb_eval/metrics.py, individually tested in tests/test_metrics.py: citation_traceability (unresolvable index and empty evidence text count as not traceable; no citations -> 0.0), citation_accuracy (membership in expected_doc_ids), refusal_precision, refusal_recall, point_coverage (case-insensitive keyword hits; empty expected_points excluded), permission_leak_count (distinct forbidden docs via citations, evidence, or verbatim answer-text fingerprint). Supporting functions (aggregation in kb_eval/report.py, compare diff in kb_eval/compare.py, ask-response contract in kb_eval/models.py, stub backend role visibility) are tested as well. Real run: 56 passed in 1.1s (full command and raw output in VERIFICATION.md).
+- Each indicator is a pure function in kb_eval/metrics.py, individually tested in tests/test_metrics.py: citation_traceability (unresolvable index and empty evidence text count as not traceable; no citations -> 0.0), citation_accuracy (membership in expected_doc_ids), refusal_precision, refusal_recall, point_coverage (case-insensitive keyword hits; empty expected_points excluded), permission_leak_count (distinct forbidden docs via citations, evidence, or verbatim answer-text fingerprint). Supporting functions (aggregation in kb_eval/report.py, compare diff in kb_eval/compare.py, ask-response contract in kb_eval/models.py, stub backend role visibility) are tested as well. Real run: 56 passed, exit 0 (full command and raw output in VERIFICATION.md).
 
 AC2 "The exit code is not 0 when the number of leaks > 0 or the indicator regresses beyond tolerance (test)"
 - tests/test_gate.py::test_exit_1_on_leak feeds a run whose answer cites a forbidden doc (doc-internal-301) and asserts exit code 1; test_regression_beyond_tolerance asserts exit 1 when citation_accuracy drops 100% -> 90% (-10pp > 2pp tolerance); test_exact_tolerance_boundary asserts exit 0 at exactly -2pp; test_improvement_passes asserts exit 0 on improvement; test_compare_cli_exit_1_on_regression runs the CLI via subprocess and asserts exit 1. gate_run/compare_runs in kb_eval/compare.py implement the gate mechanically: leaks take precedence, then per-metric delta_pp < -tolerance. Real CLI run: leak exit 1 recorded in VERIFICATION.md.
@@ -22,7 +22,7 @@ Scope fit (order terms kept verbatim):
 
 Verification record (environment and versions):
 - Windows 10 (10.0.19045), Python 3.13.14, pytest 8.x; runtime dependencies: none (stdlib only).
-- python -m pytest -q  ->  56 passed in 1.1s, exit 0.
+- python -m pytest -q  ->  56 passed, exit 0.
 - python -m kb_eval run --dataset fixtures/dataset/dataset.jsonl --report-md sample_report/report_run_a.md --report-json sample_report/report_run_a.json --run-id run_a  ->  leaks=0, exit 0.
 - python -m kb_eval compare --baseline sample_report/report_run_a.json --current sample_report/report_run_b.json --compare-md sample_report/compare_a_vs_b.md  ->  gate pass, exit 0; regression demo exits 1 (raw outputs in VERIFICATION.md).
 - The stub rerun reproduces the sample reports byte-for-byte (deterministic).

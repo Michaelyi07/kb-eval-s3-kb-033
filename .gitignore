@@ -2,3 +2,9 @@ __pycache__/
 .pytest_cache/
 *.pyc
 review_queue.jsonl
+# 本地过程件（提交脚本、预检回执）：不随仓库交付，preflight 可达集自动豁免
+evidence/
+# compare/run 的 CWD 默认输出，测试污染来源（已由 --compare-md 显式重定向根治）
+compare.md
+report.md
+report.json
