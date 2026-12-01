@@ -37,6 +37,9 @@ class RunResult:
     denominators: dict[str, int] = field(default_factory=dict)
     review_queue_path: str = ""
     elapsed_s: float = 0.0
+    # number of docs available to the answer-text leak fingerprint channel;
+    # 0 means that channel is inactive for this run (stated in the report)
+    leak_fingerprint_docs: int = 0
 
     def compute_aggregates(self) -> None:
         """Micro-average each metric over the items it applies to.
@@ -80,6 +83,7 @@ def to_json(run: RunResult) -> str:
             "aggregates": run.aggregates,
             "denominators": run.denominators,
             "review_queue": run.review_queue_path,
+            "leak_fingerprint_docs": run.leak_fingerprint_docs,
             "elapsed_s": round(run.elapsed_s, 2),
             "cases": [
                 {
@@ -108,6 +112,12 @@ def to_markdown(run: RunResult) -> str:
     lines.append(f"- 开始时间：{run.started_at}（本机时间，AI 无内置时钟）")
     lines.append(f"- 用例数：{len(run.cases)}，耗时 {run.elapsed_s:.1f}s")
     lines.append(f"- AI 复核队列：`{run.review_queue_path}`（仅测试环境登记，不外发）")
+    lines.append(
+        f"- 泄露检测覆盖：引用 / evidence / 回答原文指纹"
+        f"（指纹语料 {run.leak_fingerprint_docs} 篇"
+        + ("；语料为空时回答原文通道不生效" if run.leak_fingerprint_docs == 0 else "")
+        + "）"
+    )
     lines.append("")
     lines.append("## 指标汇总")
     lines.append("")

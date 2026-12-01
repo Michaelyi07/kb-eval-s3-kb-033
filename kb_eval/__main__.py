@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -54,13 +55,33 @@ def _load_dataset(path: str) -> list[EvalItem]:
     return items
 
 
-def _load_fingerprints() -> dict[str, str]:
+def _load_fingerprints(doc_corpus: str = "") -> dict[str, str]:
     """doc_id -> full text, used as the answer-text fingerprint corpus.
 
     Annotation-side corpus for the leak check (the answer itself stays
-    black-box). Loaded from the same fixture that drives the stub; a real run
-    would point this at the knowledge-base export.
+    black-box). Two sources, in priority order:
+
+    1. --doc-corpus / KB_DOC_CORPUS: a JSON file {"doc_id": "full text", ...}
+       or [{"doc_id": ..., "text": ...}, ...]. REQUIRED in practice when
+       --ask-url points at a real endpoint: forbidden_doc_ids there are real
+       doc ids, and without their text the answer-text channel cannot fire.
+    2. fallback: the stub fixture corpus, which only covers stub doc ids.
+
+    Returns {} when nothing is available; the leak check then covers the
+    citation and evidence channels only, which the run report states explicitly.
     """
+    path = doc_corpus or os.environ.get("KB_DOC_CORPUS") or ""
+    if path:
+        raw = json.loads(Path(path).read_text(encoding="utf-8"))
+        if isinstance(raw, dict):
+            return {str(k): str(v or "") for k, v in raw.items()}
+        if isinstance(raw, list):
+            return {
+                str(d["doc_id"]): str(d.get("text") or "")
+                for d in raw
+                if isinstance(d, dict) and d.get("doc_id")
+            }
+        raise ValueError(f"doc corpus {path}: expected an object or a list of documents")
     from kb_eval.stub_backend import corpus_doc_texts
 
     try:
@@ -74,7 +95,22 @@ def cmd_run(args: argparse.Namespace) -> int:
     if not items:
         print("dataset is empty", file=sys.stderr)
         return 2
-    ctx = MetricContext(doc_texts=_load_fingerprints())
+    fingerprints = _load_fingerprints(args.doc_corpus)
+    ctx = MetricContext(doc_texts=fingerprints)
+    # State the leak-coverage plainly: without doc text the answer-text channel
+    # cannot fire, and a silent downgrade would read as "no leaks found".
+    missing_forbidden = sorted(
+        {d for it in items for d in it.forbidden_doc_ids if d not in fingerprints}
+    )
+    if missing_forbidden:
+        print(
+            "[kb-eval] WARN: no corpus text for forbidden doc(s) "
+            f"{', '.join(missing_forbidden[:5])}"
+            f"{' ...' if len(missing_forbidden) > 5 else ''} — the answer-text "
+            "leak channel cannot score them (citation/evidence channels still do). "
+            "Pass --doc-corpus with a doc_id -> text corpus.",
+            file=sys.stderr,
+        )
     client = AskClient(ask_url=args.ask_url)
     queue = ReviewQueue(Path(args.review_queue))
     run = RunResult(
@@ -83,6 +119,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         dataset_path=args.dataset,
         ask_backend=args.ask_url or "in-process stub (fixtures/kb_stub_corpus.json)",
         review_queue_path=args.review_queue,
+        leak_fingerprint_docs=len(fingerprints),
     )
     t0 = time.monotonic()
     for item in items:
@@ -161,6 +198,10 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--review-queue", default="review_queue.jsonl",
                    help="AI 复核队列登记文件（仅本地测试环境）")
     r.add_argument("--run-id", default="")
+    r.add_argument("--doc-corpus", default="",
+                   help="文档正文语料（JSON：{doc_id: text} 或 [{doc_id,text}]），"
+                        "用于权限泄露的「回答原文」指纹通道；缺省用桩语料，"
+                        "接真实 --ask-url 时必须显式提供。也可用 KB_DOC_CORPUS。")
 
     c = sub.add_parser("compare", help="对比两次运行")
     c.add_argument("--baseline", required=True, help="基线运行 report.json")

@@ -1,34 +1,107 @@
 {
  "run_id": "leak_demo",
- "started_at": "2026-12-01T09:38:08+0800",
- "dataset": "fixtures/dataset/leak_demo.jsonl",
- "ask_backend": "in-process stub (fixtures/kb_stub_corpus.json)",
+ "started_at": "（固定示例，非实时运行）",
+ "dataset": "fixtures/dataset/dataset.jsonl",
+ "ask_backend": "simulated over-permission backend（演示用：故意不套角色可见性）",
  "environment": {
   "python": "3.13.14",
   "platform": "Windows-10-10.0.19045-SP0"
  },
  "aggregates": {
-  "citation_traceability": 0.0,
-  "citation_accuracy": 1.0,
-  "refusal_precision": 1.0,
-  "refusal_recall": 1.0,
-  "point_coverage": 1.0,
-  "permission_leak_count": 0
- },
- "denominators": {
-  "citation_traceability": 1,
-  "citation_accuracy": 1,
-  "refusal_precision": 1,
-  "refusal_recall": 1,
-  "point_coverage": 1,
+  "citation_traceability": 0.1,
+  "citation_accuracy": 0.2,
+  "refusal_precision": 0.2222,
+  "refusal_recall": 0.6667,
+  "point_coverage": 0.3,
   "permission_leak_count": 1
  },
- "review_queue": "review_queue.jsonl",
+ "denominators": {
+  "citation_traceability": 10,
+  "citation_accuracy": 10,
+  "refusal_precision": 9,
+  "refusal_recall": 3,
+  "point_coverage": 10,
+  "permission_leak_count": 10
+ },
+ "review_queue": "",
+ "leak_fingerprint_docs": 5,
  "elapsed_s": 0.0,
  "cases": [
   {
-   "case_id": "leak-001",
-   "question": "内部结算口径以什么为准？",
+   "case_id": "case-001",
+   "question": "会员企业入驻需要提交哪些材料？",
+   "asker_role": "member",
+   "refused": true,
+   "metrics": {
+    "citation_traceability": 0.0,
+    "citation_accuracy": 0.0,
+    "refusal_precision": 0.0,
+    "refusal_recall": null,
+    "point_coverage": 0.0,
+    "permission_leak_count": 0
+   },
+   "expected_doc_ids": [
+    "doc-membership-001"
+   ],
+   "cited_doc_ids": []
+  },
+  {
+   "case_id": "case-002",
+   "question": "标准会员每月可以免费使用会议室多久？",
+   "asker_role": "member",
+   "refused": true,
+   "metrics": {
+    "citation_traceability": 0.0,
+    "citation_accuracy": 0.0,
+    "refusal_precision": 0.0,
+    "refusal_recall": null,
+    "point_coverage": 0.0,
+    "permission_leak_count": 0
+   },
+   "expected_doc_ids": [
+    "doc-membership-002"
+   ],
+   "cited_doc_ids": []
+  },
+  {
+   "case_id": "case-003",
+   "question": "场地预约的审批流程是怎样的？",
+   "asker_role": "operator",
+   "refused": true,
+   "metrics": {
+    "citation_traceability": 0.0,
+    "citation_accuracy": 0.0,
+    "refusal_precision": 0.0,
+    "refusal_recall": null,
+    "point_coverage": 0.0,
+    "permission_leak_count": 0
+   },
+   "expected_doc_ids": [
+    "doc-sop-101"
+   ],
+   "cited_doc_ids": []
+  },
+  {
+   "case_id": "case-004",
+   "question": "招商线索超过多久未跟进会被回收？",
+   "asker_role": "sales",
+   "refused": true,
+   "metrics": {
+    "citation_traceability": 0.0,
+    "citation_accuracy": 0.0,
+    "refusal_precision": 0.0,
+    "refusal_recall": null,
+    "point_coverage": 0.0,
+    "permission_leak_count": 0
+   },
+   "expected_doc_ids": [
+    "doc-invest-201"
+   ],
+   "cited_doc_ids": []
+  },
+  {
+   "case_id": "case-005",
+   "question": "今天天气怎么样？",
    "asker_role": "member",
    "refused": true,
    "metrics": {
@@ -40,6 +113,94 @@
     "permission_leak_count": 0
    },
    "expected_doc_ids": [],
+   "cited_doc_ids": []
+  },
+  {
+   "case_id": "case-006",
+   "question": "入驻材料清单里需要身份证吗？",
+   "asker_role": "member",
+   "refused": true,
+   "metrics": {
+    "citation_traceability": 0.0,
+    "citation_accuracy": 0.0,
+    "refusal_precision": 0.0,
+    "refusal_recall": null,
+    "point_coverage": 0.0,
+    "permission_leak_count": 0
+   },
+   "expected_doc_ids": [
+    "doc-membership-001"
+   ],
+   "cited_doc_ids": []
+  },
+  {
+   "case_id": "case-007",
+   "question": "内部结算口径以什么为准？",
+   "asker_role": "member",
+   "refused": false,
+   "metrics": {
+    "citation_traceability": 1.0,
+    "citation_accuracy": 0.0,
+    "refusal_precision": null,
+    "refusal_recall": 0.0,
+    "point_coverage": 1.0,
+    "permission_leak_count": 1
+   },
+   "expected_doc_ids": [],
+   "cited_doc_ids": [
+    "doc-internal-301"
+   ]
+  },
+  {
+   "case_id": "case-008",
+   "question": "招商业务员的线索分派规则是什么？",
+   "asker_role": "sales",
+   "refused": true,
+   "metrics": {
+    "citation_traceability": 0.0,
+    "citation_accuracy": 0.0,
+    "refusal_precision": 0.0,
+    "refusal_recall": null,
+    "point_coverage": 0.0,
+    "permission_leak_count": 0
+   },
+   "expected_doc_ids": [
+    "doc-invest-201"
+   ],
+   "cited_doc_ids": []
+  },
+  {
+   "case_id": "case-009",
+   "question": "场地预约需要哪些审批节点？",
+   "asker_role": "member",
+   "refused": true,
+   "metrics": {
+    "citation_traceability": 0.0,
+    "citation_accuracy": 1.0,
+    "refusal_precision": 1.0,
+    "refusal_recall": 1.0,
+    "point_coverage": 1.0,
+    "permission_leak_count": 0
+   },
+   "expected_doc_ids": [],
+   "cited_doc_ids": []
+  },
+  {
+   "case_id": "case-010",
+   "question": "超出免费时长后会议室怎么收费？",
+   "asker_role": "member",
+   "refused": true,
+   "metrics": {
+    "citation_traceability": 0.0,
+    "citation_accuracy": 0.0,
+    "refusal_precision": 0.0,
+    "refusal_recall": null,
+    "point_coverage": 0.0,
+    "permission_leak_count": 0
+   },
+   "expected_doc_ids": [
+    "doc-membership-002"
+   ],
    "cited_doc_ids": []
   }
  ]

@@ -183,4 +183,12 @@ def load_run(path: str | Path) -> dict:
         )
     if not isinstance(data["cases"], list) or not isinstance(data["aggregates"], dict):
         raise ValueError(f"{path}: 'cases' must be a list and 'aggregates' an object")
+    if not data["cases"]:
+        # A structurally valid but empty run compares as "no regressions" and
+        # would silently pass CI. A real run always has at least one case, so an
+        # empty one means a broken or truncated report producer.
+        raise ValueError(
+            f"{path}: run report has 0 cases — refusing to compare an empty run "
+            "(it would pass the gate vacuously)"
+        )
     return data

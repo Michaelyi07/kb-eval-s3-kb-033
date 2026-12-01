@@ -195,3 +195,22 @@ class TestRealArtifactGate:
         rc = main(["compare", "--baseline", str(bad), "--current", str(bad)])
         assert rc == 2
         assert "not a kb-eval run report" in capsys.readouterr().err
+
+    def test_empty_case_list_is_rejected(self, tmp_path, capsys):
+        """A structurally valid but empty run must not pass the gate vacuously."""
+        empty = tmp_path / "empty.json"
+        empty.write_text(json.dumps({"aggregates": {}, "cases": []}), encoding="utf-8")
+        rc = main(["compare", "--baseline", str(empty), "--current", str(empty)])
+        assert rc == 2
+        assert "0 cases" in capsys.readouterr().err
+
+    def test_leak_demo_artifact_really_has_a_leak(self):
+        """The committed leak demo must actually carry a leak; otherwise the
+        exit-1 demo would be driven by case-set churn, not by a leak (this was
+        a real false-evidence defect). It must also be the same dataset as
+        run_a so the comparison is like-for-like."""
+        leak = json.loads((self.SAMPLE / "report_leak_demo.json").read_text(encoding="utf-8"))
+        run_a = json.loads((self.SAMPLE / "report_run_a.json").read_text(encoding="utf-8"))
+        assert leak["aggregates"]["permission_leak_count"] == 1
+        assert len(leak["cases"]) == len(run_a["cases"])
+        assert [c["case_id"] for c in leak["cases"]] == [c["case_id"] for c in run_a["cases"]]

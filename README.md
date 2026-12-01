@@ -36,7 +36,7 @@ pytest.ini / requirements.txt
 
 ```bash
 python -m pip install -r requirements.txt
-python -m pytest -q          # 56 项测试
+python -m pytest -q          # 62 项测试
 
 # run：默认用内置桩（确定性：逐题指标与答案完全可复现；
 #      报告文件因内嵌 run_id/started_at/elapsed_s 而非字节级一致）
@@ -98,6 +98,13 @@ compare 门槛：任一比例指标相对基线下降超过 `--tolerance-pp`（�
 
 `expected_doc_ids` 为空 → 期望拒答。`forbidden_doc_ids` 是该角色无权文档，
 出现在引用/evidence/回答原文指纹中即计一次泄露（按文档去重）。
+
+三条通道相互独立。「回答原文」通道需要文档正文作指纹：用 `--doc-corpus <path>`
+（或环境变量 `KB_DOC_CORPUS`）提供 `{"doc_id": "正文"}` 或
+`[{"doc_id": "...", "text": "..."}]`。**接真实 `--ask-url` 时必须提供**——真实
+forbidden doc id 不在桩的 5 篇语料里，缺语料时该通道对真实文档不生效（run 会
+在 stderr 对每个缺语料的 forbidden 文档打 WARN，并在报告里写明指纹语料篇数）。
+指纹为逐字包含匹配：改写/摘要式泄露不被该通道捕获，引用与 evidence 通道不受此限。
 
 ## /api/kb/ask 响应契约（对接点）
 

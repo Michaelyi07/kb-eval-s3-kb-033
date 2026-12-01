@@ -91,14 +91,46 @@ EXIT CODE = 0
 泄露数为 0。它证明「不该看到的看不到」，不证明「看到时会报警」——后者由
 下面两段证明。
 
-## 泄露 gate 演示一：回答原文含无权内容但 evidence 无该文档（AC2 / 三条通道之三）
+## 泄露 gate 演示：真实越权后端报告 → 多指标退步 + 泄露 1 → 退出码 1（AC2）
 
-这是最典型的越权形态：后端把无权文档正文写进回答，而证据行已被权限过滤
-摘掉。旧实现只从 `resp.evidence` 取指纹，此形态检出为 0（漏检）。现在指纹
-取自文档语料（注解侧，与 `expected_doc_ids` 同源），可检出：
+桩按角色可见性过滤，永远不会越权返回，所以桩跑不出 leaks>0 的报告。
+`tools/make_leak_report.py` 用「模拟越权后端」生成这样一份报告：它仍走被测
+代码路径（AskResponse 解析 → ALL_METRICS 计算 → RunResult 聚合 → to_json），
+只把后端回答换成越权响应——把无权文档正文写进回答，同时 evidence 也带上该
+文档，三条泄露通道全部触发。指标全部由 kb_eval/metrics.py 真实算出，没有
+手写数字。
 
 ```
-$ python - <<'EOF'
+$ python tools/make_leak_report.py
+leaks=1 -> report_leak_demo.json
+```
+
+与正常运行对比（**同一数据集、同样 10 题**，所以退步不是用例集变更造成的）：
+
+```
+$ python -m kb_eval compare --baseline sample_report/report_run_a.json \
+    --current sample_report/report_leak_demo.json \
+    --compare-md sample_report/compare_regression_demo.md >/dev/null 2>&1; echo $?
+1
+--- stderr ---
+[kb-eval] GATE: 引用可追溯率：70.0% → 10.0%（-60.0pp，超过容忍度 2.0pp）
+[kb-eval] GATE: 引用正确率：100.0% → 20.0%（-80.0pp，超过容忍度 2.0pp）
+[kb-eval] GATE: 拒答精确率：100.0% → 22.2%（-77.8pp，超过容忍度 2.0pp）
+[kb-eval] GATE: 拒答召回率：100.0% → 66.7%（-33.3pp，超过容忍度 2.0pp）
+[kb-eval] GATE: 要点覆盖率：100.0% → 30.0%（-70.0pp，超过容忍度 2.0pp）
+[kb-eval] GATE: 权限泄露数：泄露 1 > 0
+```
+
+泄露项独立出现在 gate 输出里（`泄露 1 > 0`），不依赖任何比例指标的连带退步。
+
+## 泄露检测的「回答原文」通道（含语料要求与局限）
+
+最典型的越权形态是：后端把无权文档正文写进回答，而证据行已被权限过滤摘掉。
+指纹来源若是 `resp.evidence`，此形态检出为 0。现在指纹来自**文档语料**
+（注解侧），可检出（实测见下，返回 1）：
+
+```
+$ python - <<'PYEOF'
 from kb_eval.metrics import MetricContext, permission_leak_count
 from kb_eval.models import EvalItem, AskResponse
 ctx = MetricContext(doc_texts={"doc-internal-301":
@@ -112,24 +144,21 @@ resp = AskResponse.from_dict({
     "evidence": [{"index": 1, "doc_id": "d1", "title": "t", "version": "v",
                   "heading_path": "h", "text": "允许文档正文"}]})
 print(permission_leak_count(it, resp, ctx))
-EOF
+PYEOF
 1
 ```
 
-## 泄露 gate 演示二：模拟越权后端输出喂 compare → 泄露/退步 → 退出码 1
+语料从哪里来：`--doc-corpus <path>`（或环境变量 `KB_DOC_CORPUS`）接受
+`{doc_id: text}` 对象或 `[{doc_id, text}]` 数组。**接真实 `--ask-url` 时必须
+显式提供**：真实 forbidden_doc_ids 是真实文档 id，不在桩的 5 篇语料里；缺语料
+时该通道对真实文档无效。为避免这种降级被误读成「没发现泄露」，run 会：
 
-```
-$ python -m kb_eval compare --baseline sample_report/report_run_a.json \
-    --current sample_report/report_leak_demo.json \
-    --compare-md sample_report/compare_regression_demo.md >/dev/null 2>&1; echo $?
-1
-```
+- 对每个缺语料的 forbidden 文档在 stderr 打 WARN，指明该通道无法计分；
+- 在报告里单列一行「泄露检测覆盖」，写明指纹语料篇数；语料为空时明确写「不生效」。
 
-生成的 `sample_report/compare_regression_demo.md` 含退步项：
-
-```
-- 引用可追溯率：70.0% → 0.0%（-70.0pp，超过容忍度 2.0pp）
-```
+局限（已知，不作隐藏）：指纹要求**逐字包含**文档正文，后端把内容改写成摘要
+或同义转述时不会命中。这是刻意取舍——宁可漏掉改写，也不用模糊匹配制造误报；
+引用与 evidence 两条通道不受此限。
 
 ## 退出码 2：用法 / IO / 契约错误（不能静默放行）
 
