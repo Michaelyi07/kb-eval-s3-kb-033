@@ -8,11 +8,11 @@
 ## 单元测试（56 项全绿）
 
 ```
-$ C:\Users\Administrator\.workbuddy\binaries\python\versions\3.13.12\python.exe -m pytest -q
+$ python -m pytest -q
 ........................................................                 [100%]
 56 passed in 1.93s
 --- stderr ---
-C:\Users\Administrator\.workbuddy\binaries\python\versions\3.13.12\Lib\site-packages\pytest_asyncio\plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+<site-packages>\pytest_asyncio\plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
 The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
 
   warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
@@ -23,7 +23,7 @@ EXIT CODE = 0
 ## run A（真实运行，生成示例报告）
 
 ```
-$ C:\Users\Administrator\.workbuddy\binaries\python\versions\3.13.12\python.exe -m kb_eval run --dataset fixtures/dataset/dataset.jsonl --report-md sample_report/report_run_a.md --report-json sample_report/report_run_a.json --run-id run_a
+$ python -m kb_eval run --dataset fixtures/dataset/dataset.jsonl --report-md sample_report/report_run_a.md --report-json sample_report/report_run_a.json --run-id run_a
 [kb-eval] run run_a: 10 cases, leaks=0
   citation_traceability: 70.0%
   citation_accuracy: 100.0%
@@ -38,7 +38,7 @@ EXIT CODE = 0
 ## 泄露场景（权限泄露数>0 → 退出码非 0，AC2）
 
 ```
-$ C:\Users\Administrator\.workbuddy\binaries\python\versions\3.13.12\python.exe -m kb_eval run --dataset fixtures/dataset/leak_demo.jsonl --report-md scratch_leak.md --report-json scratch_leak.json --run-id leak_demo
+$ python -m kb_eval run --dataset fixtures/dataset/leak_demo.jsonl --report-md scratch_leak.md --report-json scratch_leak.json --run-id leak_demo
 [kb-eval] run leak_demo: 1 cases, leaks=1
   citation_traceability: 100.0%
   citation_accuracy: 0.0%
@@ -55,7 +55,7 @@ EXIT CODE = 1
 ## run B（第二次真实运行）
 
 ```
-$ C:\Users\Administrator\.workbuddy\binaries\python\versions\3.13.12\python.exe -m kb_eval run --dataset fixtures/dataset/dataset.jsonl --report-md sample_report/report_run_b.md --report-json sample_report/report_run_b.json --run-id run_b
+$ python -m kb_eval run --dataset fixtures/dataset/dataset.jsonl --report-md sample_report/report_run_b.md --report-json sample_report/report_run_b.json --run-id run_b
 [kb-eval] run run_b: 10 cases, leaks=0
   citation_traceability: 70.0%
   citation_accuracy: 100.0%
@@ -70,7 +70,7 @@ EXIT CODE = 0
 ## compare A→B（逐题差异 + CI 门槛）
 
 ```
-$ C:\Users\Administrator\.workbuddy\binaries\python\versions\3.13.12\python.exe -m kb_eval compare --baseline sample_report/report_run_a.json --current sample_report/report_run_b.json --compare-md sample_report/compare_a_vs_b.md
+$ python -m kb_eval compare --baseline sample_report/report_run_a.json --current sample_report/report_run_b.json --compare-md sample_report/compare_a_vs_b.md
 # kb-eval compare 报告（两次运行逐题对比）
 
 - 基线运行：`sample_report/report_run_a.json`
@@ -99,7 +99,7 @@ EXIT CODE = 0
 ## compare 退步场景（泄露>0 → compare 退出码非 0）
 
 ```
-$ C:\Users\Administrator\.workbuddy\binaries\python\versions\3.13.12\python.exe -m kb_eval compare --baseline sample_report/report_run_a.json --current sample_report/report_run_b.json --compare-md sample_report/compare_a_vs_b.md && C:\Users\Administrator\.workbuddy\binaries\python\versions\3.13.12\python.exe -m kb_eval compare --baseline sample_report/report_run_a.json --current scratch_leak.json --compare-md scratch_cmp.md
+$ python -m kb_eval compare --baseline sample_report/report_run_a.json --current sample_report/report_run_b.json --compare-md sample_report/compare_a_vs_b.md && python -m kb_eval compare --baseline sample_report/report_run_a.json --current scratch_leak.json --compare-md scratch_cmp.md
 # kb-eval compare 报告（两次运行逐题对比）
 
 - 基线运行：`sample_report/report_run_a.json`
